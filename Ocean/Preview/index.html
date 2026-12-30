@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>无尽海平面 v6 · 平静蓝海 + 稀疏白色浪尖</title>
+<style>
+  :root{--bg:#eef2f8;--ink:#1b2c47;--muted:#5d7290;--line:#cdd9ea;--panel:rgba(255,255,255,.90);--accent:#3c6fb0;--soft:#e0eaf8}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+  canvas{display:block;width:100vw;height:100vh;cursor:grab}
+  canvas:active{cursor:grabbing}
+  .topbar{position:fixed;top:0;left:0;right:0;height:54px;display:flex;align-items:center;
+    justify-content:space-between;padding:0 20px;background:var(--panel);
+    border-bottom:1px solid var(--line);backdrop-filter:blur(8px);z-index:10}
+  .brand{display:flex;align-items:baseline;gap:10px}
+  .brand h1{margin:0;font-size:16px;font-weight:700}
+  .brand span{font-size:11.5px;color:var(--muted)}
+  .stats{font:11.5px/1.5 ui-monospace,Consolas,monospace;color:var(--muted);display:flex;gap:16px}
+  .stats b{color:var(--ink)}
+  .panel{position:fixed;left:16px;bottom:16px;width:236px;padding:13px 15px;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 8px 24px rgba(27,44,71,.10);backdrop-filter:blur(8px);z-index:10}
+  .panel h2{margin:0 0 9px;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.04em}
+  .row{display:flex;align-items:center;justify-content:space-between;margin:7px 0;font-size:12px;cursor:pointer}
+  .row input{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+  .actions{display:flex;gap:7px;margin-top:10px}
+  button{flex:1;border:1px solid var(--line);background:#fff;color:var(--ink);
+    border-radius:7px;padding:6px 6px;font-size:11.5px;cursor:pointer}
+  button:hover{border-color:var(--accent);color:var(--accent);background:var(--soft)}
+  .hint{margin-top:10px;padding-top:9px;border-top:1px solid var(--line);
+    font-size:11px;line-height:1.6;color:var(--muted)}
+  .info{position:fixed;right:16px;bottom:16px;width:250px;padding:13px 15px;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 8px 24px rgba(27,44,71,.10);backdrop-filter:blur(8px);z-index:10}
+  .info h2{margin:0 0 8px;font-size:12px;font-weight:700;color:var(--accent)}
+  .info ul{margin:0;padding-left:15px;font-size:11px;line-height:1.7;color:var(--muted)}
+  .info code{font:10.5px ui-monospace,Consolas,monospace;background:var(--soft);
+    color:var(--ink);padding:1px 4px;border-radius:3px}
+  .swatch{display:inline-block;width:9px;height:9px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+  @media(max-width:860px){.info{display:none}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><h1>无尽海平面 v6</h1><span>平静蓝海 · 稀疏白色浪尖 · 礁石点缀 · 世界坐标无缝延展</span></div>
+  <div class="stats">
+    <span>相机 <b id="stPos">0.0, 0.0</b></span>
+    <span>缩放 <b id="stZoom">100%</b></span>
+    <span>基准 <b><i class="swatch" style="background:#5A82C2"></i>#5A82C2</b></span>
+  </div>
+</div>
+<canvas id="sea"></canvas>
+
+<div class="panel">
+  <h2>图层控制</h2>
+  <label class="row"><span>深浅色带 / 洋流涌动</span><input type="checkbox" id="cDepth" checked></label>
+  <label class="row"><span>稀疏白色浪尖</span><input type="checkbox" id="cWave" checked></label>
+  <label class="row"><span>礁石点缀</span><input type="checkbox" id="cRock" checked></label>
+  <div class="actions">
+    <button id="bReset">回到原点</button>
+    <button id="bPause">暂停动画</button>
+  </div>
+  <div class="hint">拖动平移、滚轮缩放。海面为平静蓝调，浪是稀疏、大小不一的白色小山形笔触，各自缓慢起伏摆动；礁石成簇散落。</div>
+</div>
+
+<div class="info">
+  <h2>Unity 一键落地</h2>
+  <ul>
+    <li><code>Tools → TinySwod Ocean → Create Endless Ocean</code></li>
+    <li>主海面 <code>OceanSurface.shader</code>：蓝调底色 + 柔和深浅带 + 程序化白色浪尖（每笔独立随机宽高、倾斜、透明度，并各自缓慢摆动）</li>
+    <li><code>OceanPlane.cs</code>：礁石点缀（Rocks_01~04.png）成簇生成，泡沫块已关闭</li>
+    <li>旧的示例岛会被自动清除，浅滩光晕默认全关</li>
+    <li>本页为实时近似，最终以 Unity 材质为准</li>
+  </ul>
+</div>
+
+<script>
+const canvas=document.getElementById('sea'), ctx=canvas.getContext('2d');
+let W=0,H=0,DPR=1;
+const cam={x:0,y:0,zoom:80};
+const opts={depth:true,wave:true,rock:true};
+let paused=false,t=0,last=performance.now();
+const imgs={};
+const files={rock1:'Rock1.png',rock2:'Rock2.png',rock3:'Rock3.png',rock4:'Rock4.png'};
+
+function loadAll(){return Promise.all(Object.entries(files).map(([k,v])=>new Promise((res,rej)=>{
+  const im=new Image();im.onload=()=>{imgs[k]=im;res()};im.onerror=rej;im.src='assets/'+v;})));}
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);}
+addEventListener('resize',resize);resize();
+
+function fract(v){return v-Math.floor(v);}
+function hash21(x,y){
+  // Same robust hash as OceanSurface.shader (no sin banding).
+  let px=fract(x*.1031),py=fract(y*.1031),pz=px;
+  const d=px*(py+33.33)+py*(pz+33.33)+pz*(px+33.33);
+  px+=d;py+=d;pz+=d;
+  return fract((px+py)*pz);
+}
+function vnoise(x,y){
+  const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy;
+  const ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
+  return (hash21(ix,iy)*(1-ux)+hash21(ix+1,iy)*ux)*(1-uy)+(hash21(ix,iy+1)*(1-ux)+hash21(ix+1,iy+1)*ux)*uy;
+}
+function fbm(x,y){let v=0,a=.5;for(let k=0;k<3;k++){v+=a*vnoise(x,y);x=x*2.07+13.7;y=y*2.07+7.9;a*=.5;}return v;}
+function smooth(a,b,x){const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u);}
+function ihash(x,y,seed){
+  let n=(Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(seed,1442695041))|0;
+  n=Math.imul(n^(n>>>13),1274126177);
+  return (n^(n>>>16))>>>0;
+}
+const wx2sx=x=>(x-cam.x)*cam.zoom+W/2, wy2sy=y=>-(y-cam.y)*cam.zoom+H/2;
+
+// Calm blue water with soft, slowly drifting deep / light patches (same maths as the shader).
+const low=document.createElement('canvas');low.width=200;low.height=120;
+const lctx=low.getContext('2d'),ldata=lctx.createImageData(low.width,low.height);
+function drawDepth(){
+  const d=ldata.data,lw=low.width,lh=low.height;
+  const dx=t*.0048,dy=-t*.00288;
+  for(let py=0;py<lh;py++){
+    const wy=(py/lh*H-H/2)/cam.zoom+cam.y;
+    for(let px=0;px<lw;px++){
+      const wx=(px/lw*W-W/2)/cam.zoom+cam.x;
+      const depth=smooth(.28,.72,fbm(wx*.013+t*.008,wy*.013-t*.0048));
+      const warp=fbm(wx*.008+dx*.6,wy*.008+dy*.6)*4.5;
+      const swell=.5+.5*Math.sin((wx*.62+wy*.78)*.011*48+warp+t*.006*9);
+      const light=Math.max(0,Math.min(1,depth*.86+swell*.30*.40));
+      const r=77+(103-77)*light,g=113+(145-113)*light,b=173+(204-173)*light;
+      const o=(py*lw+px)*4;d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=255;
+    }
+  }
+  lctx.putImageData(ldata,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(low,0,0,W,H);
+}
+
+// Sparse white wave marks: thin low hills, tapering to nothing at both ends.
+// Every mark has its own width, height, tilt, position and opacity (same maths as the shader).
+const WAVE={cell:[2.7,1.9],size:[.62,.12],density:.42,strength:.95,drift:.050,breath:1.20,breathAmt:.18,
+  sway:1.60,swayAmt:[.12,.05],tilt:.05};
+function drawWaveMarks(){
+  const cell=WAVE.cell;
+  const driftX=t*WAVE.drift, driftY=t*WAVE.drift*.35;
+  const x0=Math.floor((cam.x-W/2/cam.zoom-driftX)/cell[0])-1;
+  const x1=Math.ceil((cam.x+W/2/cam.zoom-driftX)/cell[0])+1;
+  const y0=Math.floor((cam.y-H/2/cam.zoom-driftY)/cell[1])-1;
+  const y1=Math.ceil((cam.y+H/2/cam.zoom-driftY)/cell[1])+1;
+  const N=18;
+  for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){
+    for(let k=0;k<2;k++){
+      const rnd=hash21(cx+k*19.7+5.3,cy+k*7.9+5.3);
+      if(k===0?rnd>WAVE.density:rnd>WAVE.density*.30)continue;
+      const sw=.55+.80*hash21(cx+k*31.1+11.7,cy+k*3.7+11.7);
+      const sh=.62+.80*hash21(cx+k*5.3+17.1,cy+k*23.9+17.1);
+      const halfW=WAVE.size[0]*sw, halfH=WAVE.size[1]*sh;
+      const ang=(hash21(cx+k*2.3+43.1,cy+k*2.3+43.1)-.5)*.16;
+      // Gentle bobbing: each mark sways at its own rhythm (bob + slight tilt + height breath).
+      const phase=hash21(cx+121.7+k*4.3,cy+121.7+k*4.3)*6.2831;
+      const bobX=Math.sin(t*WAVE.sway+phase)*WAVE.swayAmt[0];
+      const bobY=Math.sin(t*WAVE.sway*.86+phase+1.3)*WAVE.swayAmt[1];
+      const tilt=Math.sin(t*WAVE.sway*.73+phase*1.7)*WAVE.tilt;
+      const hScale=1+.14*Math.sin(t*WAVE.sway*1.15+phase*.7);
+      const a2=ang+tilt, ca=Math.cos(a2), sa=Math.sin(a2);
+      const swayPad=Math.abs(WAVE.swayAmt[0])+Math.abs(WAVE.swayAmt[1]);
+      const tiltPad=halfW*Math.abs(Math.sin(WAVE.tilt));
+      const extX=halfW*Math.abs(ca)+halfH*Math.abs(sa)*2+swayPad+tiltPad+.02;
+      const extY=halfW*Math.abs(sa)+halfH*1.6*Math.abs(ca)+swayPad+tiltPad+.02;
+      const slackX=Math.max((cell[0]-extX*2)*.5,0), slackY=Math.max((cell[1]-extY*2)*.5,0);
+      const cxf=.5+((hash21(cx+61.3+k*4.1,cy+61.3+k*4.1)-.5)*2*slackX)/cell[0];
+      const cyf=.5+((hash21(cx+71.9+k*6.7,cy+71.9+k*6.7)-.5)*2*slackY)/cell[1];
+      const wx=driftX+(cx+cxf)*cell[0]+bobX, wy=driftY+(cy+cyf)*cell[1]+bobY;
+      // screen centre
+      const sx=wx2sx(wx), sy=wy2sy(wy);
+      const halfWp=halfW*cam.zoom;
+      if(sx+halfWp*1.3<0||sx-halfWp*1.3>W||sy-halfWp<0||sy+halfWp*1.3>H)continue;
+
+      const breath=1-WAVE.breathAmt+WAVE.breathAmt*Math.sin(t*WAVE.breath+hash21(cx+83.7+k*2.9,cy+83.7+k*2.9)*6.2831);
+      const alphaVar=.78+.22*hash21(cx+97.1+k*8.3,cy+97.1+k*8.3);
+      const alpha=Math.min(1,breath*alphaVar*(k===0?1:.85)*WAVE.strength);
+      if(alpha<=.004)continue;
+
+      ctx.beginPath();
+      const pts=[];
+      const hh=halfH*hScale;
+      for(let i=0;i<=N;i++){
+        const u=-1+2*i/N, au=Math.abs(u);
+        const ridge=hh*(Math.pow(1-au,1.45)-.32*au*(1-au));
+        const thick=hh*(.10+.20*Math.pow(1-au,.8))*smooth(1,.70,au);
+        pts.push([u*halfW,ridge+thick]);
+      }
+      for(let i=N;i>=0;i--){
+        const u=-1+2*i/N, au=Math.abs(u);
+        const ridge=hh*(Math.pow(1-au,1.45)-.32*au*(1-au));
+        const thick=hh*(.10+.20*Math.pow(1-au,.8))*smooth(1,.70,au);
+        pts.push([u*halfW,ridge-thick]);
+      }
+      for(let i=0;i<pts.length;i++){
+        const lx=pts[i][0], ly=pts[i][1];
+        const rx=lx*ca-ly*sa, ry=lx*sa+ly*ca;
+        const px=wx2sx(wx+rx), py=wy2sy(wy+ry);
+        if(i===0)ctx.moveTo(px,py); else ctx.lineTo(px,py);
+      }
+      ctx.closePath();
+      // taper the two tips using a horizontal gradient
+      const xL=wx2sx(wx-halfW*ca), yL=wy2sy(wy-halfW*sa);
+      const xR=wx2sx(wx+halfW*ca), yR=wy2sy(wy+halfW*sa);
+      const grad=ctx.createLinearGradient(xL,yL,xR,yR);
+      grad.addColorStop(0,'rgba(241,248,255,0)');
+      grad.addColorStop(.14,'rgba(241,248,255,.72)');
+      grad.addColorStop(.34,'rgba(241,248,255,.96)');
+      grad.addColorStop(.5,'rgba(245,250,255,1)');
+      grad.addColorStop(.66,'rgba(241,248,255,.96)');
+      grad.addColorStop(.86,'rgba(241,248,255,.72)');
+      grad.addColorStop(1,'rgba(241,248,255,0)');
+      ctx.fillStyle=grad;
+      ctx.globalAlpha=alpha;
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha=1;
+}
+
+// Rock decals spawned by OceanPlane.cs: 2x2 clusters, sparse.
+function drawRocks(){
+  const cell=3.8, rockDensity=.20, clusterEmpty=.50, scale=1.15;
+  const x0=Math.floor((cam.x-W/2/cam.zoom)/cell)-1,x1=Math.ceil((cam.x+W/2/cam.zoom)/cell)+1;
+  const y0=Math.floor((cam.y-H/2/cam.zoom)/cell)-1,y1=Math.ceil((cam.y+H/2/cam.zoom)/cell)+1;
+  for(let gy=y0;gy<=y1;gy++)for(let gx=x0;gx<=x1;gx++){
+    const cx=Math.floor(gx/2),cy=Math.floor(gy/2);
+    if((ihash(cx,cy,1005)&0xFFFF)/65535>clusterEmpty)continue;
+    const r=(ihash(gx,gy,1337)&0xFFFF)/65535;
+    if(r>=rockDensity)continue;
+    const kind=(ihash(gx,gy,991)&0x7FFFFFFF)%4;
+    const jx=((ihash(gx,gy,21)&0xFF)/255-.5)*cell*.55;
+    const jy=((ihash(gx,gy,47)&0xFF)/255-.5)*cell*.55;
+    const wx=gx*cell+jx, wy=gy*cell+jy;
+    const phase=((ihash(gx,gy,7)&0xFF)/255)*8;
+    const frame=Math.floor(t*2.5+phase)%8;
+    const size=scale*cam.zoom;
+    ctx.drawImage(imgs['rock'+(kind+1)],frame*128,0,128,128,
+      wx2sx(wx)-size/2,wy2sy(wy)-size/2,size,size);
+  }
+}
+
+function render(){
+  ctx.fillStyle='#5A82C2';ctx.fillRect(0,0,W,H);
+  if(opts.depth)drawDepth();
+  if(opts.wave)drawWaveMarks();
+  if(opts.rock)drawRocks();
+}
+function loop(now){
+  const dt=Math.min((now-last)/1000,.05);last=now;
+  if(!paused)t+=dt;
+  render();
+  document.getElementById('stPos').textContent=cam.x.toFixed(1)+', '+cam.y.toFixed(1);
+  document.getElementById('stZoom').textContent=Math.round(cam.zoom/80*100)+'%';
+  requestAnimationFrame(loop);
+}
+let dragging=false,px=0,py=0;
+canvas.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;py=e.clientY;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!dragging)return;cam.x-=(e.clientX-px)/cam.zoom;cam.y+=(e.clientY-py)/cam.zoom;px=e.clientX;py=e.clientY});
+canvas.addEventListener('pointerup',()=>dragging=false);
+canvas.addEventListener('wheel',e=>{e.preventDefault();const f=e.deltaY<0?1.12:1/1.12;cam.zoom=Math.max(24,Math.min(220,cam.zoom*f))},{passive:false});
+canvas.addEventListener('dblclick',()=>{cam.x=0;cam.y=0;cam.zoom=80});
+const bind=(id,key)=>document.getElementById(id).addEventListener('change',e=>opts[key]=e.target.checked);
+bind('cDepth','depth');bind('cWave','wave');bind('cRock','rock');
+document.getElementById('bReset').onclick=()=>{cam.x=0;cam.y=0;cam.zoom=80};
+document.getElementById('bPause').onclick=e=>{paused=!paused;e.target.textContent=paused?'继续动画':'暂停动画'};
+loadAll().then(()=>{requestAnimationFrame(loop);}).catch(e=>{ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#1b2c47';ctx.font='16px sans-serif';ctx.fillText('素材加载失败：'+e,30,100);});
+</script>
+</body>
+</html>

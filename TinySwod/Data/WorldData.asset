@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b449da683917ac545b4626eea4c347df, type: 3}
+  m_Name: WorldData
+  m_EditorClassIdentifier: 
+  islands:
+  - id: north
+    displayName: "\u5317\u5883\u7901"
+    description: "\u76DB\u4EA7\u77F3\u6599\u7684\u5317\u90E8\u5CA9\u7901\u3002"
+    worldCenter: {x: 0, y: 26}
+    halfSize: 4
+    mapX: 0.5
+    mapY: 0.82
+    icon: {fileID: 0}
+    prefab: {fileID: 6494730490407302454, guid: fed8f1976e25cd54fb21022c07333d85, type: 3}
+    unlocked: 1
+    visited: 0
+  - id: east
+    displayName: "\u4E1C\u6C99\u6D32"
+    description: "\u9002\u5408\u5EFA\u9020\u7801\u5934\u7684\u6D45\u6EE9\u3002"
+    worldCenter: {x: 28, y: -8}
+    halfSize: 4.5
+    mapX: 0.82
+    mapY: 0.36
+    icon: {fileID: 0}
+    prefab: {fileID: 0}
+    unlocked: 1
+    visited: 0
+  - id: west
+    displayName: "\u897F\u96FE\u5C7F"
+    description: "\u5C1A\u672A\u63A2\u7D22\u7684\u8FF7\u96FE\u4E4B\u5C9B\u3002"
+    worldCenter: {x: -30, y: 10}
+    halfSize: 4
+    mapX: 0.16
+    mapY: 0.68
+    icon: {fileID: 0}
+    prefab: {fileID: 0}
+    unlocked: 0
+    visited: 0
